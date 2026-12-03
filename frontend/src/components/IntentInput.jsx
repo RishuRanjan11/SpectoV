@@ -2,12 +2,9 @@ import { MAX_INTENT_REQUEST_LENGTH } from "../utils/intentRequest.js";
 
 const examples = [
   "Investigate today's failed transactions",
-  "Investigate payment gateway errors",
   "Show card transactions",
   "Simplify my dashboard",
   "Show card or UPI payments between $100 and $500 from the last 3 days",
-  "Which gateway has the most failed transactions this week?",
-  "Compare failed transactions by gateway",
   "Show the 10 highest pending transactions"
 ];
 
