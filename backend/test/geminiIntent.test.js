@@ -61,20 +61,61 @@ test("Gemini intent interpretation sends the original schema and validates the r
   assert.equal(call.options.headers["x-goog-api-key"], "test-key");
   const request = JSON.parse(call.options.body);
   assert.equal(request.generationConfig.temperature, 0);
-  assert.deepEqual(request.generationConfig.responseSchema, {
-    type: "OBJECT",
-    properties: assert.objectContaining ? undefined : undefined
-  });
+  assert.equal(request.generationConfig.responseSchema.type, "OBJECT");
+  assert.ok(request.generationConfig.responseSchema.properties.filters);
+  assert.deepEqual(request.contents, [
+    { role: "user", parts: [{ text: "show failed payments" }] }
+  ]);
   assert.equal(intent.intent, "failed");
   assert.deepEqual(intent.entities.statuses, ["failed"]);
 });
 
-test("Gemini API errors report the HTTP status without exposing provider response details", async () => {
+test("Gemini falls back to another model when the selected model is unavailable", async () => {
+  const calls = [];
+  const intent = await interpretTransactionRequest("show failed payments", {
+    apiKey: "test-key",
+    fetcher: async (url, options) => {
+      calls.push({ url, body: options.body });
+      if (calls.length === 1) {
+        return {
+          ok: false,
+          status: 404,
+          json: async () => ({ error: { message: "Model not found" } })
+        };
+      }
+      return {
+        ok: true,
+        json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(modelResult()) }] } }] })
+      };
+    }
+  });
+
+  assert.match(calls[0].url, /gemini-3\.5-flash-lite:generateContent$/);
+  assert.match(calls[1].url, /gemini-3\.6-flash:generateContent$/);
+  assert.equal(calls[0].body, calls[1].body);
+  assert.equal(intent.intent, "failed");
+});
+
+test("Gemini API errors include a sanitized provider message for server logs", async () => {
+  let calls = 0;
   await assert.rejects(
     interpretTransactionRequest("show failed payments", {
       apiKey: "test-key",
-      fetcher: async () => ({ ok: false, status: 401 })
+      fetcher: async () => {
+        calls++;
+        return {
+          ok: false,
+          status: 400,
+          json: async () => ({ error: { message: "Invalid request for key test-key" } })
+        };
+      }
     }),
-    /Gemini API request failed \(401\)/
+    (error) => {
+      assert.match(error.message, /Gemini API request failed \(400\)/);
+      assert.match(error.message, /Invalid request for key \[REDACTED\]/);
+      assert.doesNotMatch(error.message, /test-key/);
+      return true;
+    }
   );
+  assert.equal(calls, 1, "invalid-request errors should not trigger a model fallback");
 });

@@ -54,7 +54,7 @@ The API is intentionally unauthenticated and accepts only Stripe test-mode data;
 
 ## Features
 
-- Gemini interprets free-form transaction questions into a validated intent, filters, date range, sorting, grouping, and analytical requirements. The backend sends only the user's request to Gemini; it does not send transaction records or execute model-generated queries.
+- Gemini interprets free-form transaction questions into a validated intent, filters, date range, sorting, grouping, and analytical requirements. The backend sends only the user's request to Gemini; it does not send transaction records or execute model-generated queries. If the selected model is unavailable, rate-limited, or returns a temporary server error, the backend tries Gemini 3.6 Flash and then Gemini 3.1 Flash-Lite with the same prompt and schema. Authentication and malformed-request errors do not trigger fallbacks.
 - Natural-language requests are limited to 500 characters; transaction search matches both WebMorph transaction IDs and Stripe provider IDs.
 - Ambiguous, unrelated, unsupported-currency, and API-failure responses are surfaced without replacing the current dashboard. A request such as “today's payment” is interpreted using the current India Standard Time date.
 - The reusable component registry and scoring algorithm generate task-specific layouts. Users can reorder, pin, hide, restore, and reset widgets.
