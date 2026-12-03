@@ -111,21 +111,22 @@ export function generateLayout({
       : defaultComponents.has(component.id) || (component.id === "resolution" && hasInvestigation);
     if (relevant) {
       priority += demand?.weight || 40;
-      reasons.push(...(demand ? demand.reasons : [`Relevant to ${intent?.label?.toLowerCase() || "the current view"} (+40)`]));
+      if (demand) reasons.push(...demand.reasons);
+      else if (targetIntent) reasons.push(`Supports ${intent?.label?.toLowerCase() || "this request"}`);
     }
     const context = contextBoost(component, records);
     if (context) {
       priority += context;
-      reasons.push(`Matching transaction evidence is available (+${context})`);
+      reasons.push("Matching transaction evidence is available");
     }
     const urgencyBoost = intent?.urgency === "high" ? urgencyBoosts[component.id] || 0 : 0;
     if (urgencyBoost) {
       priority += urgencyBoost;
-      reasons.push(`Promoted for high urgency (+${urgencyBoost})`);
+      reasons.push("Prioritized for high urgency");
     }
     if (pinned.has(component.id)) {
       priority += 60;
-      reasons.push("Pinned by you (+60)");
+      reasons.push("Pinned by you");
     }
     const hiddenByPreference = hidden.has(component.id) && !pinned.has(component.id)
       && !required.has(component.id) && !component.essential;

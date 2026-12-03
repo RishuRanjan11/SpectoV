@@ -20,11 +20,20 @@ test("high-urgency interpretation prioritizes relevant evidence through the layo
 
   assert.equal(intent.urgency, "high");
   assert.equal(layout.density, "comfortable");
-  assert.ok(transactionTable.reasons.some((reason) => reason.includes("Promoted for high urgency")));
+  assert.ok(transactionTable.reasons.some((reason) => reason.includes("Prioritized for high urgency")));
   assert.ok(layout.sequence.some((step) => step.id === "events"));
 });
 
 test("an explicit context density preference overrides automatic density", () => {
   const layout = generateLayout({ intent: highUrgencyIntent(), densityOverride: "standard" });
   assert.equal(layout.density, "standard");
+});
+
+test("default layout explanations avoid generic numeric scoring reasons", () => {
+  const layout = generateLayout({ records: [] });
+  const reasons = layout.components.flatMap((component) => component.reasons);
+
+  assert.ok(reasons.every((reason) => !/\+\d+/.test(reason)));
+  assert.ok(reasons.every((reason) => !reason.includes("Relevant to the current view")));
+  assert.ok(layout.components.every((component) => component.data));
 });

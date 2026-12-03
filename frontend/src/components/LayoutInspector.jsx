@@ -21,10 +21,19 @@ export default function LayoutInspector({ intent, layout, transactionCount, dens
         <option value="comfortable">Comfortable</option>
       </select>
     </label>
-    <h3>Visible components</h3>
-    <ol>{layout.components.map((component) => <li className="score-row" key={component.id}>
-      <b>{component.title}</b>
-      <small>{component.reasons.join(" · ") || "Base priority"}</small>
-    </li>)}</ol>
+    <div className="inspector-section-heading">
+      <h3>Visible components</h3>
+      <p>What each panel shows and why it’s included.</p>
+    </div>
+    <ul className="inspector-components">{layout.components.map((component) => <li className="inspector-component" key={component.id}>
+      <div className="inspector-component-heading">
+        <b>{component.title}</b>
+        {component.essential && <span className="inspector-component-badge">Essential</span>}
+      </div>
+      <p className="inspector-component-description">{component.data}</p>
+      {component.reasons.length > 0 && <div className="inspector-component-reasons">
+        {component.reasons.map((reason) => <span className="inspector-component-reason" key={reason}>{reason}</span>)}
+      </div>}
+    </li>)}</ul>
   </aside>;
 }

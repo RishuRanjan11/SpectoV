@@ -226,12 +226,18 @@ td small { display: block; color: var(--muted); font-size: 13px; }
 .inspector-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 16px; }
 .inspector-heading h2 { margin: 0; font-size: 22px; }
 .inspector-panel > p { margin: 8px 0; font-size: 14px; }
-.inspector-panel h3 { margin: 18px 0 8px; font-size: 16px; }
-.inspector-panel ol { margin: 0; padding: 0; list-style: none; }
+.inspector-section-heading { margin: 20px 0 10px; }
+.inspector-section-heading h3 { margin: 0; font-size: 16px; }
+.inspector-section-heading p { margin: 3px 0 0; color: var(--muted); font-size: 13px; }
+.inspector-components { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.inspector-component { padding: 11px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--page); }
+.inspector-component-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; }
+.inspector-component-badge { flex: 0 0 auto; padding: 2px 7px; border-radius: 999px; color: var(--blue); background: var(--card); font-size: 11px; font-weight: 650; }
+.inspector-component-description { margin: 4px 0 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
+.inspector-component-reasons { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+.inspector-component-reason { padding: 3px 7px; border: 1px solid var(--border); border-radius: 999px; color: var(--muted); background: var(--card); font-size: 11px; line-height: 1.35; }
 .inspector-density { display: grid; gap: 6px; margin: 16px 0; font-size: 14px; font-weight: 650; }
 .inspector-density select { min-height: 36px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; color: var(--text); background: var(--card); }
-.score-row { display: grid; grid-template-columns: 1fr; gap: 4px; padding: 9px 0; border-bottom: 1px solid #edf0f4; font-size: 14px; }
-.score-row small { color: var(--muted); font-size: 13px; }
 
 @media (max-width: 1180px) {
   .sidebar { width: 200px; }
