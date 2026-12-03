@@ -12,7 +12,8 @@ function formatInterpretationError(error) {
 
 export function createIntentRouter({
   getSnapshot,
-  interpret = interpretTransactionRequest
+  interpret = interpretTransactionRequest,
+  logger = console
 } = {}) {
   const router = Router();
 
@@ -30,6 +31,10 @@ export function createIntentRouter({
     try {
       intent = await interpret(body.request.trim());
     } catch (error) {
+      logger.error(
+        "Gemini interpretation failed:",
+        error instanceof Error ? error.message : "Unknown error"
+      );
       return response.status(503).json({ error: formatInterpretationError(error) });
     }
     if (!intent || typeof intent !== "object" || typeof intent.unsupported !== "boolean") {
