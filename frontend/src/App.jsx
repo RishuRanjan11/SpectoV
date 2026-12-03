@@ -12,6 +12,11 @@ import {
   updateInvestigationState
 } from "./engine/demoState.js";
 import { generateLayout, moveComponent } from "./engine/layoutEngine.js";
+import {
+  getEffectiveLayoutPreferences,
+  getLayoutContextKey,
+  normalizeLayoutPreferences
+} from "./engine/layoutPreferences.js";
 import { describeQuery } from "./engine/queryPlan.js";
 import { filterTransactions } from "./engine/transactionFilters.js";
 import { formatDateTime } from "./utils/formatters.js";
@@ -35,11 +40,10 @@ function readLocalJson(storage, key, fallback) {
 
 function readPreferences() {
   const saved = readLocalJson(localStorage, PREFERENCES_KEY, {}) || {};
-  return {
-    mode: saved.mode === "fixed" ? "fixed" : "adaptive",
-    pinned: Array.isArray(saved.pinned) ? saved.pinned : [],
+  return normalizeLayoutPreferences({
+    ...saved,
     hidden: Array.isArray(saved.hidden) ? saved.hidden : Array.isArray(saved.dismissed) ? saved.dismissed : []
-  };
+  });
 }
 
 function readThemePreference() {
@@ -101,6 +105,9 @@ function App() {
   const [trial, setTrial] = useState(null);
   const [trialNow, setTrialNow] = useState(Date.now());
   const [trialResults, setTrialResults] = useState(readTrials);
+  const layoutContextKey = getLayoutContextKey(activeIntent);
+  const contextPreferences = preferences.contexts[layoutContextKey] || {};
+  const effectivePreferences = getEffectiveLayoutPreferences(preferences, layoutContextKey);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -172,12 +179,13 @@ function App() {
   const layout = useMemo(() => generateLayout({
     intent: activeIntent,
     records: filteredTransactions,
-    preferences,
+    preferences: effectivePreferences,
     mode,
-    manualOrder,
+    manualOrder: manualOrder.length ? manualOrder : contextPreferences.order || [],
     workspaceShowAll,
-    forcedVisible
-  }), [activeIntent, filteredTransactions, preferences, mode, manualOrder, workspaceShowAll, forcedVisible]);
+    forcedVisible,
+    densityOverride: contextPreferences.density || null
+  }), [activeIntent, filteredTransactions, effectivePreferences, mode, manualOrder, contextPreferences, workspaceShowAll, forcedVisible]);
 
   useEffect(() => {
     if (!trial) return undefined;
@@ -207,11 +215,7 @@ function App() {
   }, [filteredTransactions, selectedId, activeIntent, transactions]);
 
   function persistPreferences(next) {
-    const saved = {
-      mode: next.mode || mode,
-      pinned: [...new Set(next.pinned || [])],
-      hidden: [...new Set(next.hidden || [])]
-    };
+    const saved = normalizeLayoutPreferences({ ...next, mode: next.mode || mode });
     setPreferences(saved);
     try {
       localStorage.setItem(PREFERENCES_KEY, JSON.stringify(saved));
@@ -225,6 +229,16 @@ function App() {
     setCustomizing(false);
     setPendingNavigation("");
     persistPreferences({ ...preferences, mode: nextMode });
+  }
+
+  function saveContextPreference(update) {
+    const current = preferences.contexts[layoutContextKey] || { order: [], pinned: [], hidden: [] };
+    const next = { ...current, ...update };
+    if (update.density === null) delete next.density;
+    persistPreferences({
+      ...preferences,
+      contexts: { ...preferences.contexts, [layoutContextKey]: next }
+    });
   }
 
   async function submitRequest(value) {
@@ -253,16 +267,19 @@ function App() {
           || !Array.isArray(result.objectives) || !result.analysis))) {
         throw new Error("The interpretation API returned an invalid response.");
       }
-      const normalized = { ...result, queryDescription: describeQuery(result) };
-      setInterpretation(normalized);
-      if (normalized.unsupported || normalized.ambiguous || !normalized.intent) return;
+      const parsed = { ...result, queryDescription: describeQuery(result) };
+      if (parsed.unsupported || parsed.ambiguous || !parsed.intent) {
+        setInterpretation(parsed);
+        return;
+      }
+      setInterpretation(parsed);
 
       setTrial(null);
-      setActiveIntent(normalized);
+      setActiveIntent(parsed);
       setSubmittedRequest(request);
       setFilters(EMPTY_FILTERS);
-      setSelectedId(normalized.matchedTransaction || "");
-      setManualOrder([]);
+      setSelectedId(parsed.matchedTransaction || "");
+      setManualOrder(preferences.contexts[getLayoutContextKey(parsed)]?.order || []);
       setWorkspaceShowAll(false);
       setForcedVisible([]);
       setPendingNavigation("");
@@ -332,34 +349,63 @@ function App() {
 
   function moveWidget(id, direction) {
     const currentOrder = layout.components.map((component) => component.id);
-    setManualOrder(moveComponent(currentOrder, id, direction));
+    const nextOrder = moveComponent(currentOrder, id, direction);
+    setManualOrder(nextOrder);
+    saveContextPreference({ order: nextOrder });
   }
 
   function togglePin(id) {
-    const pinned = new Set(preferences.pinned);
-    if (pinned.has(id)) pinned.delete(id);
-    else pinned.add(id);
-    persistPreferences({ ...preferences, pinned: [...pinned], hidden: preferences.hidden.filter((item) => !pinned.has(item)) });
+    const globalPinned = new Set(preferences.pinned);
+    const contextPinned = new Set(contextPreferences.pinned || []);
+    if (effectivePreferences.pinned.includes(id)) {
+      globalPinned.delete(id);
+      contextPinned.delete(id);
+    } else {
+      contextPinned.add(id);
+    }
+    const contexts = {
+      ...preferences.contexts,
+      [layoutContextKey]: {
+        ...contextPreferences,
+        pinned: [...contextPinned],
+        hidden: (contextPreferences.hidden || []).filter((item) => !contextPinned.has(item))
+      }
+    };
+    persistPreferences({
+      ...preferences,
+      pinned: [...globalPinned],
+      hidden: preferences.hidden.filter((item) => !globalPinned.has(item)),
+      contexts
+    });
   }
 
   function hideWidget(id) {
     const component = layout.components.find((item) => item.id === id);
-    if (!component || component.essential || preferences.pinned.includes(id)) return;
-    persistPreferences({ ...preferences, hidden: [...new Set([...preferences.hidden, id])] });
+    if (!component || component.essential || effectivePreferences.pinned.includes(id)) return;
+    saveContextPreference({ hidden: [...new Set([...(contextPreferences.hidden || []), id])] });
     setForcedVisible((current) => current.filter((item) => item !== id));
     setManualOrder((current) => current.filter((item) => item !== id));
     setPendingNavigation((current) => current === id ? "" : current);
   }
 
   function restoreWidget(id) {
-    persistPreferences({ ...preferences, hidden: preferences.hidden.filter((item) => item !== id) });
+    persistPreferences({
+      ...preferences,
+      hidden: preferences.hidden.filter((item) => item !== id),
+      contexts: {
+        ...preferences.contexts,
+        [layoutContextKey]: {
+          ...contextPreferences,
+          hidden: (contextPreferences.hidden || []).filter((item) => item !== id)
+        }
+      }
+    });
     setForcedVisible((current) => current.includes(id) ? current : [...current, id]);
     setPendingNavigation(id);
   }
 
   function resetLayout() {
-    // Reset both manual overrides and explicit layout preferences.
-    persistPreferences({ mode, pinned: [], hidden: [] });
+    persistPreferences({ mode, pinned: [], hidden: [], contexts: {} });
     setManualOrder([]);
     setWorkspaceShowAll(false);
     setForcedVisible([]);
@@ -481,7 +527,7 @@ function App() {
       setLoadingData(false);
     }
   }
-  return <div className="app-shell">
+  return <div className="app-shell" data-urgency={activeIntent?.urgency || "normal"}>
     <Sidebar navigation={layout.navigation} mode={mode} onNavigate={navigateTo} onResetDemo={resetDemo} />
     <main className="main-area">
       <header className="topbar">
@@ -543,7 +589,7 @@ function App() {
           <div className="trial-summary">{trialSummary.map((item) => <p key={item.mode}><b>{item.mode === "adaptive" ? "Adaptive" : "Conventional"}:</b> {item.text}</p>)}</div>
         </details>
 
-        {customizing && <div className="customize-notice">Reorder the current workspace. Pins and hidden preferences persist; required task components cannot be hidden. Reset Layout clears these preferences.</div>}
+        {customizing && <div className="customize-notice">Reorder, pin, or hide components for similar requests. Density and layout preferences are saved per context; required task components cannot be hidden. Reset Layout clears these preferences.</div>}
         {!transactions.length && <section className="empty-data-state" aria-live="polite">
           <h2>{loadingData ? "Loading Stripe data" : "No Stripe transactions available"}</h2>
           <p>{loadingData ? "Requesting Stripe Sandbox records." : "The dashboard will show transactions after a successful Stripe Sandbox request. No sample transactions are substituted."}</p>
@@ -552,7 +598,7 @@ function App() {
           layout={layout}
           customizing={customizing && mode === "adaptive"}
           workspaceShowAll={workspaceShowAll}
-          preferences={preferences}
+          preferences={effectivePreferences}
           renderContent={renderContent}
           onNavigate={navigateTo}
           onMove={moveWidget}
@@ -564,7 +610,14 @@ function App() {
         <footer className="page-footer">Stripe Sandbox · Transaction data is held in backend memory. Investigation notes remain local to this browser.</footer>
       </div>
     </main>
-    {showInspector && <LayoutInspector intent={activeIntent} layout={layout} transactionCount={filteredTransactions.length} onClose={() => setShowInspector(false)} />}
+    {showInspector && <LayoutInspector
+      intent={activeIntent}
+      layout={layout}
+      transactionCount={filteredTransactions.length}
+      densityOverride={contextPreferences.density || "auto"}
+      onDensityChange={(density) => saveContextPreference({ density })}
+      onClose={() => setShowInspector(false)}
+    />}
   </div>;
 }
 

@@ -35,7 +35,7 @@ const conventionalComponents = conventionalOrder
   .filter(Boolean);
 const workflows = {
   investigate: investigationWorkflow,
-  failed: ["failed", "details"],
+  failed: ["failed", "details", "events"],
   gateway_errors: investigationWorkflow,
   unresolved: ["failed", "root_causes", "events", "resolution"],
   transaction: ["details", "events", "resolution"],
@@ -50,7 +50,7 @@ const workflows = {
 
 const requiredByIntent = {
   investigate: investigationWorkflow,
-  failed: ["failed", "details"],
+  failed: ["failed", "details", "events"],
   gateway_errors: investigationWorkflow,
   unresolved: ["failed", "root_causes", "events", "resolution"],
   transaction: ["details", "events"],
@@ -89,7 +89,8 @@ export function generateLayout({
   mode = "adaptive",
   manualOrder = [],
   workspaceShowAll = false,
-  forcedVisible = []
+  forcedVisible = [],
+  densityOverride = null
 } = {}) {
   const targetIntent = intent?.intent && !intent.unsupported && !intent.ambiguous ? intent.intent : null;
   const pinned = new Set(preferences.pinned || []);
@@ -100,6 +101,7 @@ export function generateLayout({
   const forced = new Set(forcedVisible);
   const componentDefinitions = mode === "fixed" ? conventionalComponents : COMPONENTS;
   const hasInvestigation = records.some((record) => record.investigation);
+  const urgencyBoosts = { transaction_table: 20, failed: 18, pending: 14, root_causes: 12, events: 10, resolution: 8 };
   const scored = componentDefinitions.map((component) => {
     const reasons = [];
     let priority = component.base;
@@ -116,11 +118,18 @@ export function generateLayout({
       priority += context;
       reasons.push(`Matching transaction evidence is available (+${context})`);
     }
+    const urgencyBoost = intent?.urgency === "high" ? urgencyBoosts[component.id] || 0 : 0;
+    if (urgencyBoost) {
+      priority += urgencyBoost;
+      reasons.push(`Promoted for high urgency (+${urgencyBoost})`);
+    }
     if (pinned.has(component.id)) {
       priority += 60;
       reasons.push("Pinned by you (+60)");
     }
-    if (hidden.has(component.id) && !pinned.has(component.id) && !required.has(component.id) && !component.essential) reasons.push("Hidden by you");
+    const hiddenByPreference = hidden.has(component.id) && !pinned.has(component.id)
+      && !required.has(component.id) && !component.essential;
+    if (hiddenByPreference) reasons.push("Hidden by saved preference");
     const essential = component.essential || required.has(component.id);
     const visible = mode === "fixed"
       ? true
@@ -129,7 +138,7 @@ export function generateLayout({
         || pinned.has(component.id)
         || essential
         || (!hidden.has(component.id) && relevant);
-    return { ...component, priority, reasons, visible, essential };
+    return { ...component, priority, reasons, visible, essential, relevant, hiddenByPreference };
   });
 
   const candidates = scored.filter((component) => component.visible);
@@ -177,7 +186,8 @@ export function generateLayout({
     candidates.sort(autoCompare);
     placeSelectionPanelsNearTable();
   }
-  const maxVisible = plan?.simple || targetIntent === "simplify" ? 2 : 7;
+  const defaultMaxVisible = plan?.simple || targetIntent === "simplify" ? 2 : 7;
+  const maxVisible = defaultMaxVisible;
   const requiredIds = new Set([
     ...required,
     ...candidates.filter((component) => component.essential || pinned.has(component.id) || forced.has(component.id)).map((component) => component.id)
@@ -198,7 +208,14 @@ export function generateLayout({
     return { ...component, title, order, span: wide ? "wide" : "normal" };
   });
   const shown = new Set(components.map((component) => component.id));
-  const hiddenComponents = scored.filter((component) => !shown.has(component.id));
+  const hiddenComponents = scored.filter((component) => !shown.has(component.id)).map((component) => ({
+    ...component,
+    hiddenReason: component.hiddenByPreference
+      ? "Hidden by saved preference"
+      : component.relevant
+        ? `Below the ${maxVisible}-component priority limit`
+        : "Not selected for this intent"
+  }));
   const sequenceIds = mode === "fixed" ? [] : steps.filter((id) => shown.has(id));
   const sequence = sequenceIds
     .map((id) => components.find((component) => component.id === id))
@@ -213,7 +230,10 @@ export function generateLayout({
     hiddenCount: componentDefinitions.length - shown.size,
     sequence,
     navigation,
-    density: mode === "adaptive" && (plan?.simple || targetIntent === "simplify") ? "comfortable" : "standard"
+    density: ["comfortable", "standard"].includes(densityOverride)
+      ? densityOverride
+      : mode === "adaptive" && (plan?.simple || targetIntent === "simplify")
+        ? "comfortable" : "standard"
   };
 }
 

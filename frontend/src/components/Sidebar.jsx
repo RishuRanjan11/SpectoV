@@ -5,6 +5,12 @@ export default function Sidebar({ navigation, onNavigate, onResetDemo, mode }) {
     <nav className="sidebar-nav" aria-label="Dashboard navigation">
       {navigation.map(({ title, id }) => <button key={id} onClick={() => onNavigate(id)}>{title}</button>)}
     </nav>
-    <button className="button button-secondary sidebar-reset" onClick={onResetDemo}>Reset</button>
+    <button
+      className="button button-secondary sidebar-reset"
+      onClick={onResetDemo}
+      title="Clear saved layout, theme, trial, and investigation data"
+    >
+      Reset
+    </button>
   </aside>;
 }

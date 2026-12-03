@@ -58,6 +58,7 @@ The API is intentionally unauthenticated and accepts only Stripe test-mode data;
 - Natural-language requests are limited to 500 characters; transaction search matches both WebMorph transaction IDs and Stripe provider IDs.
 - Ambiguous, unrelated, unsupported-currency, and API-failure responses are surfaced without replacing the current dashboard. A request such as “today's payment” is interpreted using the current India Standard Time date.
 - The reusable component registry and scoring algorithm generate task-specific layouts. Users can reorder, pin, hide, restore, and reset widgets.
+- Layout order, pinned/hidden widgets, and density choices are saved per validated intent, status scope, grouping, and urgency. Density is configurable in the layout inspector; explicit choices override automatic density.
 - Transaction investigation displays recorded Stripe errors, associated provider events, and browser-local resolution notes.
 - Dashboard preferences persist in `localStorage`; the theme follows the device setting until manually changed, then remembers the choice. Investigation history is isolated to the current browser session. **Reset Demo** clears browser-local preferences and investigation state.
 - The comparison trial remains optional and measures actual elapsed time, navigation actions, and the user's completion choice.

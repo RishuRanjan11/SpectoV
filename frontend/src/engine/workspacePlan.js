@@ -21,7 +21,7 @@ export function planWorkspace(intent, records) {
   const failureScope = onlyFailed || e.statuses?.includes('failed') || Boolean(e.errorCodes?.length || e.unresolvedOnly || e.gatewayErrors);
   const investigation = has('investigate', 'resolution') || e.unresolvedOnly;
   const showCauses = has('causes') || (investigation && failureScope);
-  const showEvents = has('events') || investigation;
+  const showEvents = has('events') || investigation || (failureScope && records.length === 1);
   const showResolution = investigation && (failureScope || records.some(r => r.status === 'failed'));
   const group = Boolean(a.groupBy || a.aggregate || has('compare'));
   const revenue = has('revenue');
