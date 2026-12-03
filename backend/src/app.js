@@ -69,6 +69,22 @@ app.use("/api/transactions", createTransactionRouter({
   sync: stripeSyncManager.sync
 }));
 app.use("/api/intent", createIntentRouter({ getSnapshot: stripeSyncManager.getSnapshot }));
+// Serve React frontend in production
+if (isProduction) {
+  const frontendDist = fileURLToPath(
+    new URL("../../frontend/dist/", import.meta.url)
+  );
+
+  app.use(express.static(frontendDist));
+
+  app.get("*", (req, res, next) => {
+    if (req.path === "/api" || req.path.startsWith("/api/")) {
+      return next();
+    }
+
+    res.sendFile(path.join(frontendDist, "index.html"));
+  });
+}
 
 app.use((error, _request, response, _next) => {
   console.error(error);
