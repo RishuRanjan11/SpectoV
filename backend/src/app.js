@@ -5,6 +5,9 @@ import rateLimit from "./middleware/rateLimit.js";
 import { createTransactionRouter } from "./routes/transactions.js";
 import { createIntentRouter } from "./routes/intent.js";
 import { createStripeSyncManager } from "./services/stripeSync.js";
+import { mountFrontend } from "./frontend.js";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 const app = express();
 export const stripeSyncManager = createStripeSyncManager();
@@ -67,6 +70,11 @@ app.use("/api/transactions", createTransactionRouter({
   sync: stripeSyncManager.sync
 }));
 app.use("/api/intent", createIntentRouter({ getSnapshot: stripeSyncManager.getSnapshot }));
+
+if (isProduction) {
+  const frontendDistPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../frontend/dist");
+  mountFrontend(app, frontendDistPath);
+}
 
 app.use((error, _request, response, _next) => {
   console.error(error);
