@@ -78,7 +78,7 @@ function contextBoost(component, records) {
 
 function requiredComponentsFor(intent, records) {
   const required = new Set(requiredByIntent[intent] || []);
-  if (intent === "transaction" && records[0]?.status === "failed") required.add("resolution");
+  if (intent === "transaction" && records.length) required.add("resolution");
   return required;
 }
 

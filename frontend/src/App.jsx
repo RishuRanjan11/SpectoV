@@ -341,7 +341,7 @@ function App() {
     }
     setSelectedId(record._id);
     if (mode === "adaptive") {
-      const requested = ["details", "events", ...(record.status === "failed" ? ["resolution"] : [])];
+      const requested = ["details", "events", "resolution"];
       setForcedVisible((current) => [...new Set([...current, ...requested])]);
     }
     recordNavigationAction();
@@ -442,7 +442,7 @@ function App() {
   }
 
   function saveInvestigation(record, status, note) {
-    if (!record || record.status !== "failed") return false;
+    if (!record) return false;
     try {
       return persistInvestigationState(updateInvestigationState(investigations, record._id, status, note), "save");
     } catch (error) {

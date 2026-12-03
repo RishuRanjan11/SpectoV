@@ -22,7 +22,7 @@ export function planWorkspace(intent, records) {
   const investigation = has('investigate', 'resolution') || e.unresolvedOnly;
   const showCauses = has('causes') || (investigation && failureScope);
   const showEvents = has('events') || investigation || (failureScope && records.length === 1);
-  const showResolution = investigation && (failureScope || records.some(r => r.status === 'failed'));
+  const showResolution = investigation && records.length > 0;
   const group = Boolean(a.groupBy || a.aggregate || has('compare'));
   const revenue = has('revenue');
   const risk = e.riskOnly || has('risk');

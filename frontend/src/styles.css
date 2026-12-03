@@ -122,6 +122,7 @@ td small { display: block; color: var(--muted); font-size: 13px; }
 .status-pending, .investigation-investigating { color: #805000; background: #fff1d2; }
 .status-refunded { color: #244c9a; background: #e6edff; }
 .investigation-open { color: #475467; background: #edf0f4; }
+.investigation-not-started { color: #667085; background: #f2f4f7; }
 
 .cause-list, .risk-list, .history-list { display: grid; gap: 8px; }
 .cause-row { padding-bottom: 9px; border-bottom: 1px solid #e8ecf1; }
@@ -604,6 +605,7 @@ tbody tr:hover { background: #f6f9fd; }
 :root[data-theme="dark"] .investigation-investigating { color: #f3d48f; background: #45371e; }
 :root[data-theme="dark"] .status-refunded { color: #b6caff; background: #263857; }
 :root[data-theme="dark"] .investigation-open { color: #d0d9e7; background: #303d50; }
+:root[data-theme="dark"] .investigation-not-started { color: #a7b3c5; background: #263446; }
 :root[data-theme="dark"] .cause-row,
 :root[data-theme="dark"] .detail-item { border-bottom-color: #2b3a4f; }
 :root[data-theme="dark"] .bar-track { background: #2b3a4f; }

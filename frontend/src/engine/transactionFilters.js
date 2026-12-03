@@ -132,7 +132,8 @@ export function filterTransactions(records, { intent, filters = {}, now = new Da
     if (criteria.transactionId && String(record.transactionId || "").toUpperCase() !== String(criteria.transactionId).toUpperCase()) return false;
     if (criteria.errorCodes?.length && !criteria.errorCodes.includes(String(record.errorCode || "").toUpperCase())) return false;
     if (criteria.errorCode && String(record.errorCode || "").toUpperCase() !== String(criteria.errorCode).toUpperCase()) return false;
-    if ((criteria.unresolvedOnly || intent?.intent === "unresolved") && (status !== "failed" || record.investigation?.status === "resolved")) return false;
+    if ((criteria.unresolvedOnly || intent?.intent === "unresolved")
+      && (record.investigation?.status === "resolved" || (!record.investigation && status !== "failed"))) return false;
     if ((criteria.gatewayErrors || intent?.intent === "gateway_errors") && (status !== "failed" || !gatewayErrorCodes.has(String(record.errorCode || "").toUpperCase()))) return false;
     if ((criteria.riskOnly || intent?.intent === "suspicious") && !record.riskIndicators?.length) return false;
     if (!matchesSearch(record, search)) return false;

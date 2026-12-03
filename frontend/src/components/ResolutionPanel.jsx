@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { resolutionSteps } from "../engine/investigation.js";
+import { getInvestigationStatusLabel, resolutionSteps } from "../engine/investigation.js";
 import { formatDateTime, formatStatus } from "../utils/formatters.js";
 import InvestigationHistory from "./InvestigationHistory.jsx";
 
@@ -24,6 +24,10 @@ export default function ResolutionPanel({
   }, [record?._id, record?.investigation?.status]);
 
   const isArchived = Boolean(record?.investigation?.archivedAt);
+  const hasSavedInvestigation = Boolean(record?.investigation);
+  const paymentStatusClass = ["successful", "failed"].includes(record?.status)
+    ? `status-${record.status}`
+    : "";
 
   function submit(event) {
     event.preventDefault();
@@ -67,13 +71,11 @@ export default function ResolutionPanel({
       ? <section id="investigation-panel-resolution" role="tabpanel" aria-labelledby="investigation-tab-resolution" className="resolution-content">
         {!record
           ? <p className="empty-state">Select a transaction to review its investigation.</p>
-          : record.status !== "failed"
-            ? <p className="empty-state">No failure investigation is needed for {record.transactionId} ({formatStatus(record.status)}).</p>
-            : <>
+          : <>
               <p className="selected-transaction">Selected transaction: {record.transactionId} · {record.errorCode || "Unknown error"}</p>
               <div className="case-status">
-                <span>Payment outcome <b className="status-badge status-failed">Failed</b></span>
-                <span>Investigation <b className={`status-badge investigation-${record.investigation?.status || "open"}`}>{formatStatus(record.investigation?.status || "open")}</b></span>
+                <span>Payment outcome <b className={`status-badge ${paymentStatusClass}`}>{formatStatus(record.status)}</b></span>
+                <span>Investigation <b className={`status-badge ${hasSavedInvestigation ? `investigation-${record.investigation.status}` : "investigation-not-started"}`}>{getInvestigationStatusLabel(record)}</b></span>
               </div>
               <ul className="resolution-steps">{resolutionSteps(record.errorCode).map((step) => <li key={step}>{step}</li>)}</ul>
               {isArchived
@@ -82,7 +84,7 @@ export default function ResolutionPanel({
                   <button className="button button-secondary" onClick={() => onReopen(record)}>Reopen as Open</button>
                 </div>
                 : <form className="resolution-form" onSubmit={submit}>
-                  <label>Investigation status
+                  <label>{hasSavedInvestigation ? "Investigation status" : "Start investigation as"}
                     <select value={status} onChange={(event) => setStatus(event.target.value)}>
                       <option value="open">Open</option>
                       <option value="investigating">Investigating</option>
@@ -93,7 +95,7 @@ export default function ResolutionPanel({
                     <textarea rows="3" maxLength="1000" value={note} onChange={(event) => setNote(event.target.value)} placeholder="Record evidence or next steps" />
                   </label>
                   <div className="resolution-actions">
-                    <button className="button button-primary" type="submit">Save investigation</button>
+                    <button className="button button-primary" type="submit">{hasSavedInvestigation ? "Save investigation" : "Start investigation"}</button>
                     {record.investigation?.status === "resolved" && <button className="button button-secondary" type="button" onClick={() => onArchive(record)}>Archive case</button>}
                   </div>
                 </form>}

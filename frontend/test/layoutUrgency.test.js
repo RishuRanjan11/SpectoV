@@ -37,3 +37,19 @@ test("default layout explanations avoid generic numeric scoring reasons", () => 
   assert.ok(reasons.every((reason) => !reason.includes("Relevant to the current view")));
   assert.ok(layout.components.every((component) => component.data));
 });
+
+test("a successful transaction can be selected for investigation", () => {
+  const intent = {
+    intent: "transaction",
+    label: "Transaction details",
+    objectives: ["investigate", "resolution"],
+    entities: { transactionId: "TXN-SUCCESS" },
+    analysis: {}
+  };
+  const layout = generateLayout({
+    intent,
+    records: [{ _id: "success-1", transactionId: "TXN-SUCCESS", status: "successful" }]
+  });
+
+  assert.ok(layout.components.some((component) => component.id === "resolution"));
+});

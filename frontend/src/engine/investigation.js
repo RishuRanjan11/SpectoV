@@ -49,6 +49,22 @@ export function analyzeRootCauses(transactions) {
   return [...groups.values()].sort((left, right) => right.count - left.count || right.amount - left.amount);
 }
 
+export function scopeRootCausesToSelection(transactions, selectedRecord) {
+  if (!selectedRecord) return transactions;
+  if (selectedRecord.status !== "failed") return [];
+  return transactions.filter((record) =>
+    record.status === "failed" && record._id === selectedRecord._id
+  );
+}
+
+export function getInvestigationStatusLabel(record) {
+  if (record?.investigation?.status) {
+    const status = record.investigation.status;
+    return status.charAt(0).toUpperCase() + status.slice(1);
+  }
+  return record ? "Not started" : "Not applicable";
+}
+
 export function resolutionSteps(errorCode) {
   return ROOT_CAUSES[errorCode]?.steps || ["Review the related events and gateway logs.", "Gather more evidence before assigning a root cause or retrying the payment."];
 }
