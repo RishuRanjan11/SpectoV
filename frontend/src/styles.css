@@ -230,9 +230,8 @@ td small { display: block; color: var(--muted); font-size: 13px; }
 .inspector-panel ol { margin: 0; padding: 0; list-style: none; }
 .inspector-density { display: grid; gap: 6px; margin: 16px 0; font-size: 14px; font-weight: 650; }
 .inspector-density select { min-height: 36px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; color: var(--text); background: var(--card); }
-.score-row { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; padding: 9px 0; border-bottom: 1px solid #edf0f4; font-size: 14px; }
-.score-row strong { color: var(--blue); }
-.score-row small { grid-column: 1 / -1; color: var(--muted); font-size: 13px; }
+.score-row { display: grid; grid-template-columns: 1fr; gap: 4px; padding: 9px 0; border-bottom: 1px solid #edf0f4; font-size: 14px; }
+.score-row small { color: var(--muted); font-size: 13px; }
 
 @media (max-width: 1180px) {
   .sidebar { width: 200px; }

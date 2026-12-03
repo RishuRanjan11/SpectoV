@@ -21,9 +21,9 @@ export default function LayoutInspector({ intent, layout, transactionCount, dens
         <option value="comfortable">Comfortable</option>
       </select>
     </label>
-    <h3>Visible component priorities</h3>
+    <h3>Visible components</h3>
     <ol>{layout.components.map((component) => <li className="score-row" key={component.id}>
-      <b>{component.title}</b><strong>{component.priority}</strong>
+      <b>{component.title}</b>
       <small>{component.reasons.join(" · ") || "Base priority"}</small>
     </li>)}</ol>
   </aside>;
