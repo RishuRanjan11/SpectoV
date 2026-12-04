@@ -24,7 +24,6 @@ import { isIntentRequestLengthValid } from "./utils/intentRequest.js";
 
 const API_URL = (import.meta.env.VITE_API_URL || (import.meta.env.DEV ? "http://localhost:4000" : "")).replace(/\/$/, "");
 const PREFERENCES_KEY = "webmorph-layout-preferences";
-const TRIALS_KEY = "webmorph-task-comparison-trials-v2";
 const INVESTIGATIONS_KEY = "webmorph-investigations";
 const THEME_KEY = "webmorph-theme-preference";
 const EMPTY_FILTERS = { status: "", method: "", from: "", to: "", minAmount: "", maxAmount: "", search: "" };
@@ -59,21 +58,6 @@ function readSystemTheme() {
   return window.matchMedia?.("(prefers-color-scheme: dark)").matches || false;
 }
 
-function readTrials() {
-  const saved = readLocalJson(localStorage, TRIALS_KEY, []);
-  if (!Array.isArray(saved)) return [];
-  return saved.filter((result) => result
-    && ["adaptive", "fixed"].includes(result.mode)
-    && ["completed", "unsuccessful"].includes(result.outcome)
-    && Number.isFinite(result.elapsedMs)
-    && Number.isFinite(result.navigationActions));
-}
-
-function formatDuration(milliseconds) {
-  const seconds = Math.max(0, Math.round(milliseconds / 1000));
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-}
-
 function App() {
   const [preferences, setPreferences] = useState(readPreferences);
   const mode = preferences.mode;
@@ -102,9 +86,6 @@ function App() {
   const [forcedVisible, setForcedVisible] = useState([]);
   const [pendingNavigation, setPendingNavigation] = useState("");
   const [showInspector, setShowInspector] = useState(false);
-  const [trial, setTrial] = useState(null);
-  const [trialNow, setTrialNow] = useState(Date.now());
-  const [trialResults, setTrialResults] = useState(readTrials);
   const layoutContextKey = getLayoutContextKey(activeIntent);
   const contextPreferences = preferences.contexts[layoutContextKey] || {};
   const effectivePreferences = getEffectiveLayoutPreferences(preferences, layoutContextKey);
@@ -188,12 +169,6 @@ function App() {
   }), [activeIntent, filteredTransactions, effectivePreferences, mode, manualOrder, contextPreferences, workspaceShowAll, forcedVisible]);
 
   useEffect(() => {
-    if (!trial) return undefined;
-    const interval = window.setInterval(() => setTrialNow(Date.now()), 1000);
-    return () => window.clearInterval(interval);
-  }, [Boolean(trial)]);
-
-  useEffect(() => {
     if (!pendingNavigation || !layout.components.some((component) => component.id === pendingNavigation)) return undefined;
     const frame = window.requestAnimationFrame(() => {
       const target = document.getElementById(`component-${pendingNavigation}`);
@@ -225,7 +200,6 @@ function App() {
   }
 
   function changeMode(nextMode) {
-    if (trial) setTrial(null);
     setCustomizing(false);
     setPendingNavigation("");
     persistPreferences({ ...preferences, mode: nextMode });
@@ -274,7 +248,6 @@ function App() {
       }
       setInterpretation(parsed);
 
-      setTrial(null);
       setActiveIntent(parsed);
       setSubmittedRequest(request);
       setFilters(EMPTY_FILTERS);
@@ -291,46 +264,11 @@ function App() {
     }
   }
 
-  function startTrial() {
-    if (!activeIntent) return;
-    const startedAt = Date.now();
-    setTrialNow(startedAt);
-    setTrial({ intent: activeIntent.label, mode, startedAt, navigationActions: 0 });
-  }
-
-  function recordNavigationAction() {
-    setTrial((current) => current ? { ...current, navigationActions: current.navigationActions + 1 } : current);
-  }
-
-  function finishTrial(complete) {
-    if (!trial) return;
-    const result = {
-      intent: trial.intent,
-      mode: trial.mode,
-      elapsedMs: Math.max(0, Date.now() - trial.startedAt),
-      navigationActions: trial.navigationActions,
-      outcome: complete ? "completed" : "unsuccessful"
-    };
-    const next = [...trialResults, result];
-    setTrialResults(next);
-    setTrial(null);
-    try {
-      localStorage.setItem(TRIALS_KEY, JSON.stringify(next));
-    } catch (error) {
-      setErrorMessage(`Could not save comparison results: ${error.message}`);
-    }
-  }
-
-  function cancelTrial() {
-    setTrial(null);
-  }
-
   function navigateTo(id) {
     if (!layout.components.some((component) => component.id === id)) {
       setForcedVisible((current) => current.includes(id) ? current : [...current, id]);
     }
     setPendingNavigation(id);
-    recordNavigationAction();
   }
 
   function selectTransaction(record) {
@@ -344,7 +282,6 @@ function App() {
       const requested = ["details", "events", "resolution"];
       setForcedVisible((current) => [...new Set([...current, ...requested])]);
     }
-    recordNavigationAction();
   }
 
   function moveWidget(id, direction) {
@@ -500,19 +437,6 @@ function App() {
     onReopenInvestigation={reopenInvestigation}
   />;
 
-  const currentTrialDuration = trial ? Math.max(0, trialNow - trial.startedAt) : 0;
-  const trialSummary = ["adaptive", "fixed"].map((trialMode) => {
-    const results = trialResults.filter((item) => item.mode === trialMode);
-    if (!results.length) return { mode: trialMode, text: "No comparison trials recorded." };
-    const completed = results.filter((item) => item.outcome === "completed").length;
-    const averageTime = results.reduce((sum, item) => sum + item.elapsedMs, 0) / results.length;
-    const averageActions = results.reduce((sum, item) => sum + item.navigationActions, 0) / results.length;
-    return {
-      mode: trialMode,
-      text: `${results.length} trial(s) · ${completed} completed · ${formatDuration(averageTime)} average · ${averageActions.toFixed(1)} navigation actions average`
-    };
-  });
-
   async function refreshData() {
     setLoadingData(true);
     setApiMessage("");
@@ -573,21 +497,6 @@ function App() {
           <div className="source-actions"><button className="button button-secondary" disabled={loadingData} onClick={refreshData}>{loadingData ? "Syncing…" : "Refresh Data"}</button></div>
           {apiMessage && <p className={`source-notice ${staleData ? "source-notice-stale" : ""}`} role="status">{apiMessage}</p>}
         </div>
-
-        <details className="trial-details">
-          <summary>Compare layouts (optional)</summary>
-          <p>Start a trial only when you want to measure this task in the selected mode. Changing the task or mode cancels an active trial without recording it.</p>
-          {!trial && <button className="button button-secondary" disabled={!activeIntent} onClick={startTrial}>Start comparison trial</button>}
-          {trial && <div className="task-trial">
-            <div><b>{trial.intent} · {trial.mode === "adaptive" ? "Adaptive" : "Conventional"}</b><span>{formatDuration(currentTrialDuration)} elapsed · {trial.navigationActions} navigation action(s)</span></div>
-            <div className="trial-actions">
-              <button className="button button-primary" onClick={() => finishTrial(true)}>Task complete</button>
-              <button className="button button-secondary" onClick={() => finishTrial(false)}>Not complete</button>
-              <button className="button button-secondary" onClick={cancelTrial}>Cancel trial</button>
-            </div>
-          </div>}
-          <div className="trial-summary">{trialSummary.map((item) => <p key={item.mode}><b>{item.mode === "adaptive" ? "Adaptive" : "Conventional"}:</b> {item.text}</p>)}</div>
-        </details>
 
         {customizing && <div className="customize-notice">Reorder, pin, or hide components for similar requests. Density and layout preferences are saved per context; required task components cannot be hidden. Reset Layout clears these preferences.</div>}
         {!transactions.length && <section className="empty-data-state" aria-live="polite">
